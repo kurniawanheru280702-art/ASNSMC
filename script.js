@@ -256,6 +256,15 @@ function buildAllData() {
       VENDOR_CODE: item.vendor,
       PALLET: item.pallet
     };
+    rowObj.caseGroup = item.pallet === 'B1'
+      ? getPalletLabel(rowObj)
+      : item.pallet === 'C1'
+        ? 'C1'
+        : item.orderQty >= 100 || !item.poNo.startsWith('SM')
+          ? 'D1 Additional'
+          : 'D1 Reguler';
+    
+    item.asnRows.push(rowObj);
 
     generatedASN.push(rowObj);
 
@@ -264,6 +273,7 @@ function buildAllData() {
   }
 
   cleanedPO.forEach(item => {
+    item.asnRows = [];
     if (item.pallet === 'B1' || item.pallet === 'C1') {
       // Gabungkan jika pallet, case no, dan tanggal kirim sama.
       const key = JSON.stringify([
@@ -296,6 +306,22 @@ function buildAllData() {
         tambahBaris(item, qty, String(currentRak));
       });
     }
+  });
+  const urutanCase = ['B1', 'B2', 'C1', 'D1 Reguler', 'D1 Additional'];
+  const caseYangAda = new Set(generatedASN.map(row => row.caseGroup));
+  const nomorCase = new Map();
+  
+  urutanCase
+    .filter(nama => caseYangAda.has(nama))
+    .forEach((nama, index) => nomorCase.set(nama, String(index + 1)));
+  
+  generatedASN.forEach(row => {
+    row.CASE_PALLETIZE_MARK = nomorCase.get(row.caseGroup);
+  });
+  
+  cleanedPO.forEach(item => {
+    const nomorItem = item.asnRows.map(row => row.CASE_PALLETIZE_MARK);
+    item.caseMark = [...new Set(nomorItem)].join(', ') || item.caseMark;
   });
 
   groupedByRak = Array.from(rakMap.entries());
